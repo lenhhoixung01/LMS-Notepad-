@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local-AgentChat</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; height:100vh; display:flex; flex-direction:column;
+         font-family:"Segoe UI", Arial, sans-serif; background:#1e1e2e; color:#cdd6f4; font-size:13px; }
+  header { display:flex; align-items:center; gap:8px; padding:6px 10px;
+           border-bottom:1px solid #313244; background:#181825; }
+  header h1 { margin:0; font-size:13px; font-weight:600; }
+  header .conn { flex:1; font-size:11px; text-align:right; white-space:nowrap; overflow:hidden;
+                 text-overflow:ellipsis; }
+  .conn.loading { color:#a6adc8; }
+  .conn.ok { color:#a6e3a1; }
+  .conn.err { color:#f38ba8; }
+  header button { padding:3px 10px; border:none; border-radius:6px; cursor:pointer;
+                  background:#313244; color:#cdd6f4; font-size:12px; }
+  header button:hover { background:#45475a; }
+
+  #filebar { display:flex; align-items:center; gap:6px; padding:3px 10px; font-size:11px;
+             color:#a6adc8; background:#181825; border-bottom:1px solid #313244; }
+  #curFileName { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #threadSel { width:120px; padding:1px 4px; border-radius:4px; border:1px solid #45475a;
+               background:#1e1e2e; color:#cdd6f4; font-size:11px; }
+  #threadSel:focus { outline:none; border-color:#89b4fa; }
+  #newThread { padding:1px 6px; border:none; border-radius:4px; background:#313244;
+               color:#a6e3a1; cursor:pointer; font-size:12px; }
+  #newThread:hover { background:#45475a; }
+  #histBtn { padding:1px 6px; border:none; border-radius:4px; background:#313244;
+             color:#f9e2af; cursor:pointer; font-size:12px; }
+  #histBtn:hover { background:#45475a; }
+
+  #historyPanel { display:none; padding:8px 10px; border-bottom:1px solid #313244;
+                  background:#181825; max-height:200px; overflow-y:auto; }
+  #historyPanel.open { display:block; }
+  #historyPanel h4 { margin:0; font-size:11px; color:#a6adc8; }
+  .hist-head { display:flex; align-items:center; gap:8px; margin:2px 0 6px; }
+  .hist-head h4 { flex:1; }
+  .hist-delall { padding:2px 8px; border:none; border-radius:4px; background:#313244;
+                 color:#f38ba8; cursor:pointer; font-size:11px; }
+  .hist-delall:hover { background:#f38ba8; color:#11111b; }
+  .hist-row { display:flex; align-items:center; gap:4px; margin:3px 0; }
+  .hist-item { display:block; flex:1; min-width:0; text-align:left; padding:5px 8px;
+               border:none; border-radius:6px; background:#313244; color:#cdd6f4; cursor:pointer;
+               font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hist-item:hover { background:#45475a; }
+  .hist-del { flex:0 0 auto; padding:5px 8px; border:none; border-radius:6px; background:#313244;
+              color:#f38ba8; cursor:pointer; font-size:12px; }
+  .hist-del:hover { background:#f38ba8; color:#11111b; }
+
+  #viewBanner { display:none; align-items:center; gap:8px; padding:5px 10px; font-size:11px;
+                color:#f9e2af; background:#302d41; border-bottom:1px solid #45475a; }
+  #viewBanner span { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #viewBanner button { padding:2px 8px; border:none; border-radius:4px; background:#89b4fa;
+                       color:#11111b; cursor:pointer; font-size:11px; }
+  #viewBanner button:hover { background:#a6c8ff; }
+
+  #ctxbar { display:flex; align-items:center; gap:8px; padding:2px 10px; font-size:11px;
+            color:#a6adc8; background:#181825; border-bottom:1px solid #313244; flex-wrap:wrap; }
+  #ctxbar label { display:flex; align-items:center; gap:4px; }
+  #ctxbar input[type="checkbox"] { width:auto; margin:0; }
+  #ctxbar input[type="number"] { width:52px; padding:1px 4px; border-radius:4px;
+                                  border:1px solid #45475a; background:#1e1e2e; color:#cdd6f4; font-size:11px; }
+  #ctxbar input[type="number"]:focus { outline:none; border-color:#89b4fa; }
+  #ctxInfo { flex:1; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#89b4fa; }
+
+  #settings { display:none; padding:10px; border-bottom:1px solid #313244;
+              background:#181825; overflow-y:auto; }
+  #settings.open { display:block; }
+  #settings label { display:block; margin:6px 0 2px; font-size:11px; color:#a6adc8; }
+  #settings input[type="text"], #settings input[type="password"], #settings input[type="number"], #settings select {
+    width:100%; padding:5px 8px; border-radius:6px; border:1px solid #45475a;
+    background:#1e1e2e; color:#cdd6f4; font-family:inherit; font-size:12px; }
+  #settings input:focus, #settings select:focus { outline:none; border-color:#89b4fa; }
+  .row { display:flex; gap:8px; }
+  .row > div { flex:1; }
+  .check { display:flex; align-items:center; gap:6px; margin-top:10px; font-size:12px; color:#cdd6f4; }
+  .check input { width:auto; }
+  .btn-row { display:flex; gap:8px; margin-top:10px; }
+  .btn-row button { flex:1; padding:6px; border:none; border-radius:6px; cursor:pointer;
+                    font-size:12px; font-weight:600; }
+  #loadModels { width:100%; margin-top:6px; padding:6px; border:none; border-radius:6px;
+                cursor:pointer; font-size:12px; background:#313244; color:#89b4fa; }
+  #loadModels:hover { background:#45475a; }
+  #saveCfg { background:#89b4fa; color:#11111b; }
+  #saveCfg:hover { background:#a6c8ff; }
+  #clearHist { background:#313244; color:#f38ba8; }
+  #clearHist:hover { background:#45475a; }
+
+  #messages { flex:1; overflow-y:auto; padding:10px; }
+  .msg { margin:8px 0; padding:8px 10px; border-radius:8px; }
+  .user { background:#313244; border:1px solid #45475a; }
+  .bot  { background:#45475a; }
+  .bubble { white-space:pre-wrap; word-break:break-word; }
+  .status { font-size:11px; color:#a6adc8; text-align:center; padding:2px; }
+  .status.error { color:#f38ba8; }
+  .actions { margin-top:6px; text-align:right; }
+  .actions button { padding:4px 10px; margin-left:6px; border:none; border-radius:6px;
+                    background:#89b4fa; color:#11111b; cursor:pointer; font-size:12px; }
+  .actions button:hover { background:#a6c8ff; }
+
+  .codeblock { margin:6px 0; border:1px solid #45475a; border-radius:6px; overflow:hidden; }
+  .codehead { display:flex; align-items:center; justify-content:space-between; gap:6px;
+              padding:3px 8px; background:#313244; font-size:11px; }
+  .codelang { color:#89b4fa; }
+  .codeblock .actions { margin:0; }
+  .codeblock .actions button { padding:2px 8px; margin-left:4px; font-size:11px;
+                               background:#45475a; color:#cdd6f4; }
+  .codeblock .actions button:hover { background:#585b70; }
+  .code { margin:0; padding:8px; max-height:320px; overflow:auto; background:#11111b;
+          font-family:Consolas, "Courier New", monospace; font-size:12px; line-height:1.45;
+          white-space:pre; }
+
+  #inputbar { display:flex; gap:8px; padding:8px; border-top:1px solid #313244; }
+  #input { flex:1; resize:none; padding:8px; border-radius:8px; border:1px solid #45475a;
+           background:#181825; color:#cdd6f4; font-family:inherit; }
+  #input:focus { outline:none; border-color:#89b4fa; }
+  #send { align-self:flex-end; padding:8px 14px; border:none; border-radius:8px;
+          background:#89b4fa; color:#11111b; font-weight:600; cursor:pointer; min-width:52px; }
+  #send:hover { background:#a6c8ff; }
+  #send:disabled { opacity:.5; cursor:default; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>💬 Local-AgentChat</h1>
+    <span id="connStatus" class="conn loading"></span>
+    <button id="toggleSettings" title="Cài đặt">⚙️</button>
+  </header>
+
+  <div id="filebar">
+    <span title="File đang mở">📄</span>
+    <span id="curFileName">(chưa có file)</span>
+    <select id="threadSel" title="Hội thoại của file này"></select>
+    <button id="newThread" title="Tạo hội thoại mới cho file này">➕</button>
+    <button id="histBtn" title="Lịch sử hội thoại đã lưu">🗂</button>
+  </div>
+
+  <div id="ctxbar">
+    <label title="Tự đính kèm nội dung file đang mở làm ngữ cảnh cho câu hỏi">
+      <input type="checkbox" id="autoFile" checked> Gửi kèm nội dung file
+    </label>
+    <span title="Chỉ gửi đoạn từ dòng X đến dòng Y (để trống = cả file)">Từ dòng
+      <input id="lineFrom" type="number" min="1" placeholder="1"> →
+      <input id="lineTo" type="number" min="1" placeholder="hết">
+    </span>
+    <span id="ctxInfo"></span>
+  </div>
+
+  <div id="historyPanel"></div>
+  <div id="viewBanner">
+    <span id="viewLabel"></span>
+    <button id="viewBack">← Quay lại chat hiện tại</button>
+  </div>
+
+  <div id="settings">
+    <label for="provider">Nhà cung cấp</label>
+    <select id="provider">
+      <option value="lmstudio">LM Studio (local)</option>
+      <option value="opencode">OpenCode (local)</option>
+      <option value="claudecode">Claude Code (local, qua bridge)</option>
+      <option value="openai">OpenAI</option>
+      <option value="claude">Claude (Anthropic)</option>
+      <option value="custom">Custom (OpenAI-compatible)</option>
+    </select>
+
+    <label for="base">Base URL (endpoint gốc, không có phần /chat/completions)</label>
+    <input id="base" type="text" placeholder="http://localhost:1234/v1">
+
+    <label for="model">Model <span style="color:#a6adc8">(bấm "Load models" để lấy danh sách có sẵn)</span></label>
+    <input id="model" type="text" list="modelList" placeholder="Chọn hoặc gõ tên model...">
+    <datalist id="modelList"></datalist>
+    <button id="loadModels">🔄 Load models</button>
+
+    <label for="apiKey">API Key <span id="keyHint" style="color:#a6adc8"></span></label>
+    <input id="apiKey" type="password" placeholder="Bỏ trống nếu server local không cần key">
+
+    <div class="row">
+      <div>
+        <label for="temperature">Nhiệt độ (0–2)</label>
+        <input id="temperature" type="number" min="0" max="2" step="0.1" value="0.7">
+      </div>
+      <div>
+        <label for="maxTokens">Max tokens</label>
+        <input id="maxTokens" type="number" min="1" step="1" value="2048">
+      </div>
+    </div>
+
+    <label class="check"><input type="checkbox" id="stream"> Stream — gõ từng chữ (tắt nếu server không hỗ trợ)</label>
+
+    <label class="check"><input type="checkbox" id="stripHist"> Tối ưu token — bỏ markdown thừa trong lịch sử khi gửi (giữ nguyên khối code)</label>
+
+    <div class="btn-row">
+      <button id="saveCfg">💾 Lưu cài đặt</button>
+      <button id="clearHist">🗑 Xóa hội thoại</button>
+    </div>
+    <div id="cfgStatus" class="status"></div>
+  </div>
+
+  <div id="messages"></div>
+
+  <div id="inputbar">
+    <textarea id="input" rows="3" placeholder="Nhập câu hỏi... (Enter = gửi, Shift+Enter = xuống dòng)"></textarea>
+    <button id="send">Gửi</button>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+  var hasBridge = !!(window.chrome && window.chrome.webview);
+
+  function post(msg) {
+    if (hasBridge) window.chrome.webview.postMessage(msg);
+  }
+
+  var PROVIDERS = {
+    lmstudio:   { label: 'LM Studio',                 base: 'http://localhost:1234/v1',       key: false },
+    opencode:   { label: 'OpenCode',                  base: 'http://localhost:10999/v1',      key: false },
+    claudecode: { label: 'Claude Code (qua bridge)',  base: 'http://localhost:6379/v1',       key: false },
+    openai:     { label: 'OpenAI',                    base: 'https://api.openai.com/v1',      key: true  },
+    claude:     { label: 'Claude (Anthropic)',        base: 'https://api.anthropic.com/v1',   key: true  },
+    custom:     { label: 'Custom (OpenAI-compatible)', base: 'http://localhost:8080/v1',      key: false }
+  };
+
+  var DEFAULTS = {
+    provider: 'lmstudio',
+    base: PROVIDERS.lmstudio.base,
+    apiKey: '',
+    model: '',
+    temperature: 0.7,
+    maxTokens: 2048,
+    stream: true,
+    autoFile: true,   // tự đính kèm nội dung file đang mở làm ngữ cảnh
+    lineFrom: 0,      // 0 = từ đầu file
+    lineTo: 0,        // 0 = tới hết file
+    stripHistory: true // bỏ markdown thừa trong lịch sử khi gửi (giảm token)
+  };
+
+  // Cài đặt + hội thoại của FILE đang mở (memory đi theo file)
+  var cfg = {};
+  // Mỗi file giữ NHIỀU hội thoại: threads = { id: { title, messages } }, activeThreadId = id đang xem.
+  // history luôn trỏ tới threads[activeThreadId].messages.
+  var threads = {};
+  var activeThreadId = '';
+  var history = [];
+  var currentFilePath = '';
+  var sending = false;
+  var currentAbort = null;
+  var connOk = false;
+  var retryTimer = null;
+
+  // nội dung file đang mở (tự đính kèm làm ngữ cảnh)
+  var currentContent = '';
+  var currentContentTruncated = false;
+  // cây thư mục dự án do DLL quét thật, kèm đường dẫn file đã yêu cầu
+  var currentTree = '';
+  var currentTreeRoot = '';
+  // chế độ xem lịch sử (chỉ đọc): viewMessages chứa tin của hội thoại cũ
+  var viewMode = false;
+  var viewLabel = '';
+  var viewMessages = [];
+  var viewSource = null;   // hash + tiêu đề hội thoại đang xem (thoát view nếu bị xóa)
+  var histSessions = {};   // hash -> { path, mem, entries: [{tid, title, messages}] }
+  var histLoaded = false;
+  var MAX_LOAD = 2000000; // giới hạn tải nội dung vào sidebar (ký tự)
+  var MAX_CTX = 60000;    // giới hạn ký tự đưa vào prompt
+
+  var messagesEl = document.getElementById('messages');
+  var input = document.getElementById('input');
+  var sendBtn = document.getElementById('send');
+  var settingsEl = document.getElementById('settings');
+
+  // ---------- helpers ----------
+
+  function scrollToBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+  function baseName(p) {
+    if (!p) return '(chưa lưu)';
+    var parts = String(p).split(/[\\/]/);
+    return parts[parts.length - 1] || p;
+  }
+
+  // ---------- base64 / UTF-8 (transport qua bridge) ----------
+
+  function utf8ToB64(str) {
+    var bytes = new TextEncoder().encode(String(str));
+    var bin = '';
+    var CH = 0x8000;
+    for (var i = 0; i < bytes.length; i += CH) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    }
+    return btoa(bin);
+  }
+  // Giải mã từng chunk dùng streaming decoder để không vỡ ký tự UTF-8 đa byte
+  // khi chunk bị cắt giữa chừng.
+  function b64ToUtf8Stream(b64, decoder) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return decoder.decode(bytes, { stream: true });
+  }
+
+  // ---------- HTTP qua DLL (WinHTTP — không bị CORS chặn) ----------
+
+  var httpSeq = 0;
+  var httpPending = {};
+
+  // Trả về Promise {status, text}; onChunk(deltaText) gọi khi có dữ liệu mới (streaming)
+  function httpRequest(method, url, headersObj, bodyStr, onChunk) {
+    return new Promise(function (resolve, reject) {
+      if (!hasBridge) { reject(new Error('Không kết nối được bridge WebView2.')); return; }
+      var id = ++httpSeq;
+      var headerLines = '';
+      Object.keys(headersObj || {}).forEach(function (k) {
+        headerLines += k + ': ' + headersObj[k] + '\r\n';
+      });
+      httpPending[id] = {
+        resolve: resolve, reject: reject, onChunk: onChunk || null,
+        text: '', decoder: new TextDecoder()
+      };
+      post('httpreq|' + id + '|' + method + '|' +
+           utf8ToB64(url) + '|' + utf8ToB64(headerLines) + '|' + utf8ToB64(bodyStr || ''));
+    });
+  }
+
+  // ---------- chat UI ----------
+
+  function addMessage(text, cls) {
+    var div = document.createElement('div');
+    div.className = 'msg ' + (cls || '');
+    div.textContent = text;
+    messagesEl.appendChild(div);
+    scrollToBottom();
+    return div;
+  }
+  function addStatus(text, isError) {
+    var div = document.createElement('div');
+    div.className = 'status' + (isError ? ' error' : '');
+    div.textContent = text;
+    messagesEl.appendChild(div);
+    scrollToBottom();
+    return div;
+  }
+  function makeMsgBox() {
+    var div = document.createElement('div');
+    div.className = 'msg bot';
+    messagesEl.appendChild(div);
+    return div;
+  }
+  // Ngôn ngữ khối ``` được coi là TÀI LIỆU (không hiện nút Chèn/Thay thế)
+  var DOC_LANGS = ['markdown','md','text','txt','plaintext','plain','doc','rst','html','htm','log','ini','cfg','conf','toml','svg'];
+
+  // Tách câu trả lời thành các đoạn: text thường + khối code (```...```)
+  function parseReply(markdown) {
+    var segs = [];
+    var lines = String(markdown || '').split('\n');
+    var curText = [];
+    var inCode = false;
+    var codeLang = '';
+    var codeLines = [];
+    function flushText() {
+      if (curText.length) {
+        var t = curText.join('\n');
+        if (t.trim()) segs.push({ type: 'text', text: t });
+        curText = [];
+      }
+    }
+    function pushCodeBlock() {
+      var lang = (codeLang || '').toLowerCase();
+      var type = DOC_LANGS.indexOf(lang) !== -1 ? 'doc' : 'code';
+      segs.push({ type: type, lang: codeLang, text: codeLines.join('\n') });
+    }
+    lines.forEach(function (line) {
+      var m = line.match(/^\s*(`{3,})\s*([\w+#.\-]*)\s*$/);
+      if (m) {
+        if (!inCode) {
+          flushText();
+          inCode = true;
+          codeLang = m[2] || '';
+          codeLines = [];
+        } else {
+          pushCodeBlock();
+          inCode = false;
+          codeLang = '';
+        }
+      } else if (inCode) {
+        codeLines.push(line);
+      } else {
+        curText.push(line);
+      }
+    });
+    if (inCode) pushCodeBlock();
+    flushText();
+    return segs;
+  }
+  function mkActionBtn(label, fn) {
+    var b = document.createElement('button');
+    b.textContent = label;
+    b.title = label;
+    if (!hasBridge) b.disabled = true;
+    b.addEventListener('click', fn);
+    return b;
+  }
+  // Render câu trả lời: text chat bình thường + mỗi khối code có nút 📋 Copy / ⬇ Chèn / 🔁 Thay thế / 💾 Lưu file
+  function renderSegments(div, markdown) {
+    div.innerHTML = '';
+    var segs = parseReply(markdown);
+    segs.forEach(function (seg) {
+      if (seg.type === 'code') {
+        var block = document.createElement('div');
+        block.className = 'codeblock';
+        var head = document.createElement('div');
+        head.className = 'codehead';
+        var lang = document.createElement('span');
+        lang.className = 'codelang';
+        lang.textContent = seg.lang || 'code';
+        head.appendChild(lang);
+        var acts = document.createElement('div');
+        acts.className = 'actions';
+        var bCopy = mkActionBtn('📋 Copy', function () { post('copy|' + seg.text); });
+        var bIns = mkActionBtn('⬇ Chèn', function () { post('insert|' + seg.text); });
+        var bRep = mkActionBtn('🔁 Thay thế', function () { post('replace|' + seg.text); });
+        var bSave = mkActionBtn('💾 Lưu file', function () { post('savefile|' + (seg.lang || '') + '|' + seg.text); });
+        acts.appendChild(bCopy);
+        acts.appendChild(bIns);
+        acts.appendChild(bRep);
+        acts.appendChild(bSave);
+        head.appendChild(acts);
+        var pre = document.createElement('pre');
+        pre.className = 'code';
+        var code = document.createElement('code');
+        code.textContent = seg.text;
+        pre.appendChild(code);
+        block.appendChild(head);
+        block.appendChild(pre);
+        div.appendChild(block);
+      } else {
+        var p = document.createElement('div');
+        p.className = 'bubble';
+        p.textContent = seg.text;
+        div.appendChild(p);
+      }
+    });
+    if (!div.childNodes.length) {
+      var p = document.createElement('div');
+      p.className = 'bubble';
+      p.textContent = '…';
+      div.appendChild(p);
+    }
+    scrollToBottom();
+  }
+  function addReply(text) {
+    var div = makeMsgBox();
+    renderSegments(div, text);
+    return div;
+  }
+  function renderHistory() {
+    messagesEl.innerHTML = '';
+    if (!history.length) {
+      addStatus('Nhập câu hỏi bên dưới. Văn bản đang chọn trong editor sẽ tự động được gửi kèm làm ngữ cảnh.');
+      return;
+    }
+    history.slice(-200).forEach(function (m) {
+      if (m.role === 'user') { addMessage(m.content, 'user'); }
+      else if (m.role === 'assistant') { addReply(m.content); }
+    });
+  }
+  function updateFileLabel() {
+    var el = document.getElementById('curFileName');
+    if (el) el.textContent = baseName(currentFilePath);
+  }
+
+  function updateCtxInfo() {
+    var el = document.getElementById('ctxInfo');
+    var fromInp = document.getElementById('lineFrom');
+    var toInp = document.getElementById('lineTo');
+    if (!el || !fromInp || !toInp) return;
+    var on = !!cfg.autoFile;
+    fromInp.disabled = !on;
+    toInp.disabled = !on;
+    if (!on) { el.textContent = 'đang tắt gửi file'; return; }
+    var from = parseInt(cfg.lineFrom, 10) || 0;
+    var to = parseInt(cfg.lineTo, 10) || 0;
+    var hasRange = from >= 1 && to >= from;
+    var total = currentContent ? currentContent.split('\n').length : 0;
+    if (hasRange) {
+      el.textContent = 'gửi dòng ' + from + '–' + to + (currentContent ? ' / ' + total + ' dòng' : '');
+    } else {
+      el.textContent = currentContent ? 'gửi toàn bộ (' + total + ' dòng)' : 'đang tải nội dung...';
+    }
+  }
+
+  // đoạn văn bản sẽ đưa vào prompt: theo khoảng dòng nếu đặt, ngược lại cả file
+  function getFileContext() {
+    if (!cfg.autoFile || !currentContent) return null;
+    var from = parseInt(cfg.lineFrom, 10) || 0;
+    var to = parseInt(cfg.lineTo, 10) || 0;
+    var lines = currentContent.split('\n');
+    var start = 0, end = lines.length, label = 'toàn bộ file';
+    if (from >= 1 && to >= from) {
+      start = Math.min(from - 1, lines.length);
+      end = Math.min(to, lines.length);
+      label = 'dòng ' + from + '–' + (to > lines.length ? lines.length : to);
+      if (end <= start) return null;
+    }
+    var slice = lines.slice(start, end).join('\n');
+    var truncated = currentContentTruncated;
+    if (slice.length > MAX_CTX) { slice = slice.slice(0, MAX_CTX); truncated = true; }
+    return { text: slice, label: label, path: currentFilePath, truncated: truncated };
+  }
+
+  // ---------- memory theo file ----------
+
+  function saveCurrentMemory() {
+    if (hasBridge && currentFilePath !== '') {
+      var data = { path: currentFilePath, active: activeThreadId, threads: threads };
+      post('memsave|' + currentFilePath + '|' + JSON.stringify(data));
+    }
+  }
+
+  function newThreadId() {
+    return 't' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+  }
+
+  // Chuyển định dạng cũ (mảng tin nhắn) sang định dạng nhiều hội thoại
+  function parseMemory(jsonStr) {
+    var data = null;
+    try { data = JSON.parse(jsonStr || 'null'); } catch (e) { data = null; }
+    var id = newThreadId();
+    if (Array.isArray(data)) {
+      return data.length
+        ? { active: id, threads: { id: { title: 'Hội thoại 1', messages: data } }, path: '' }
+        : { active: id, threads: {}, path: '' };
+    }
+    if (data && typeof data === 'object' && data.threads && typeof data.threads === 'object') {
+      return { active: data.active || id, threads: data.threads, path: data.path || '' };
+    }
+    return { active: id, threads: {}, path: '' };
+  }
+
+  function renderThreadSelect() {
+    var sel = document.getElementById('threadSel');
+    if (!sel) return;
+    sel.innerHTML = '';
+    var ids = Object.keys(threads);
+    if (!ids.length) {
+      var opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '(chưa có hội thoại)';
+      sel.appendChild(opt);
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    ids.forEach(function (id) {
+      var t = threads[id];
+      var opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = (t && t.title) ? t.title : 'Hội thoại';
+      sel.appendChild(opt);
+    });
+    sel.value = activeThreadId;
+  }
+
+  function onThreadChange() {
+    var sel = document.getElementById('threadSel');
+    var id = sel.value;
+    if (!id || id === activeThreadId) return;
+    if (viewMode) exitHistoryView(); // đang xem lịch sử thì quay về chat hiện tại
+    saveCurrentMemory();
+    activeThreadId = id;
+    if (!threads[id]) threads[id] = { title: 'Hội thoại mới', messages: [] };
+    history = threads[id].messages;
+    renderHistory();
+    saveCurrentMemory();
+  }
+
+  function newThread() {
+    if (viewMode) exitHistoryView(); // đang xem lịch sử thì quay về chat hiện tại
+    var id = newThreadId();
+    threads[id] = { title: 'Hội thoại mới', messages: [] };
+    activeThreadId = id;
+    history = threads[id].messages;
+    renderThreadSelect();
+    renderHistory();
+    saveCurrentMemory();
+    addStatus('➕ Đã tạo hội thoại mới cho file này.');
+  }
+
+  var memLoadToken = 0;
+  function onFileChanged(path) {
+    if (path === currentFilePath) return;
+    // thoát chế độ xem lịch sử + đóng bảng lịch sử khi đổi tab
+    viewMode = false;
+    document.getElementById('viewBanner').style.display = 'none';
+    document.getElementById('historyPanel').classList.remove('open');
+    saveCurrentMemory();
+    currentFilePath = path;
+    memLoadToken++;
+    var token = memLoadToken;
+    history = [];
+    threads = {};
+    activeThreadId = '';
+    currentContent = '';               // reset, chờ tải nội dung file mới
+    currentContentTruncated = false;
+    renderHistory();
+    updateFileLabel();
+    updateCtxInfo();
+    renderThreadSelect();
+    if (!hasBridge) return;
+    window._memResolver = function (jsonStr) {
+      if (token !== memLoadToken) return; // bỏ qua phản hồi cũ nếu chuyển file liên tiếp
+      var mem = parseMemory(jsonStr);
+      threads = mem.threads;
+      activeThreadId = mem.active;
+      if (!threads[activeThreadId]) {
+        threads[activeThreadId] = { title: 'Hội thoại mới', messages: [] };
+      }
+      history = threads[activeThreadId].messages;
+      renderThreadSelect();
+      renderHistory();
+    };
+    post('memload|' + path);
+    post('getcontent'); // tự đính kèm nội dung file vừa mở
+    // reset cây cũ và yêu cầu DLL quét cây thư mục mới cho file vừa mở
+    currentTree = '';
+    currentTreeRoot = '';
+    post('tree|' + path);
+  }
+
+  // ---------- lịch sử hội thoại (xem lại các cuộc chat đã lưu theo file) ----------
+
+  function closeHistoryPanel() {
+    document.getElementById('historyPanel').classList.remove('open');
+  }
+
+  function toggleHistory() {
+    var panel = document.getElementById('historyPanel');
+    var open = panel.classList.toggle('open');
+    if (!open) return;
+    histLoaded = false;
+    histSessions = {};
+    renderHistoryPanel();
+    if (hasBridge) post('sessionlist');
+  }
+
+  function renderHistoryPanel() {
+    var panel = document.getElementById('historyPanel');
+    panel.innerHTML = '<div class="hist-head"><h4>Lịch sử hội thoại đã lưu (theo file) — bấm để xem</h4></div>';
+    var hashes = Object.keys(histSessions);
+    if (!histLoaded) {
+      panel.innerHTML += '<div class="status">Đang tải danh sách…</div>';
+      return;
+    }
+    if (!hashes.length) {
+      panel.innerHTML += '<div class="status">Chưa có hội thoại nào được lưu. Chat ít nhất 1 tin rồi mở lại bảng này.</div>';
+      return;
+    }
+    var delAll = document.createElement('button');
+    delAll.className = 'hist-delall';
+    delAll.textContent = '🗑 Xóa tất cả';
+    delAll.title = 'Xóa toàn bộ hội thoại đã lưu';
+    delAll.addEventListener('click', deleteAllSessions);
+    panel.querySelector('.hist-head').appendChild(delAll);
+    hashes.forEach(function (hash) {
+      var s = histSessions[hash];
+      (s.entries || []).forEach(function (e) {
+        var row = document.createElement('div');
+        row.className = 'hist-row';
+        var b = document.createElement('button');
+        b.className = 'hist-item';
+        b.textContent = '📄 ' + baseName(s.path || '(file không rõ)') + ' — ' + (e.title || 'Hội thoại') + ' · ' + e.messages.length + ' tin';
+        b.title = s.path || hash;
+        b.addEventListener('click', function () {
+          openHistorySession(s.path || '', e.title || 'Hội thoại', e.messages, hash, e.title || 'Hội thoại');
+        });
+        row.appendChild(b);
+        var d = document.createElement('button');
+        d.className = 'hist-del';
+        d.textContent = '🗑';
+        d.title = 'Xóa hội thoại này';
+        d.addEventListener('click', function () {
+          deleteSessionEntry(hash, e);
+        });
+        row.appendChild(d);
+        panel.appendChild(row);
+      });
+    });
+  }
+
+  // xem 1 hội thoại cũ (chỉ đọc) — không đụng vào threads/history đang dùng
+  function openHistorySession(path, title, messages, hash, entryTitle) {
+    viewMode = true;
+    viewLabel = baseName(path || '(file không rõ)') + ' — ' + title;
+    viewMessages = messages || [];
+    viewSource = { hash: hash || '', title: entryTitle || title };
+    document.getElementById('historyPanel').classList.remove('open');
+    document.getElementById('viewLabel').textContent = '🗂 Đang xem lịch sử: ' + viewLabel;
+    document.getElementById('viewBanner').style.display = 'flex';
+    messagesEl.innerHTML = '';
+    viewMessages.forEach(function (m) {
+      if (m.role === 'user') addMessage(m.content, 'user');
+      else if (m.role === 'assistant') addReply(m.content);
+    });
+  }
+
+  function exitHistoryView() {
+    if (!viewMode) return;
+    viewMode = false;
+    viewSource = null;
+    document.getElementById('viewBanner').style.display = 'none';
+    renderHistory();
+  }
+
+  // ---------- xóa hội thoại đã lưu ----------
+
+  // nạp lại memory từ đĩa cho file đang mở (dùng sau khi xóa để đồng bộ)
+  function reloadCurrentMemory() {
+    if (!hasBridge || currentFilePath === '') return;
+    window._memResolver = function (jsonStr) {
+      var mem = parseMemory(jsonStr);
+      threads = mem.threads;
+      activeThreadId = mem.active;
+      if (!threads[activeThreadId]) {
+        threads[activeThreadId] = { title: 'Hội thoại mới', messages: [] };
+      }
+      history = threads[activeThreadId].messages;
+      renderThreadSelect();
+      renderHistory();
+    };
+    post('memload|' + currentFilePath);
+  }
+
+  // xóa 1 hội thoại (entry) khỏi file session tương ứng
+  function deleteSessionEntry(hash, entry) {
+    var s = histSessions[hash];
+    if (!s) return;
+    if (!confirm('Xóa hội thoại "' + (entry.title || 'Hội thoại') + '" này?\nHành động này không thể hoàn tác.')) return;
+    var path = s.path || '';
+    var mem = s.mem;
+    var tid = entry.tid;
+    var remaining = false;
+    if (tid && mem && mem.threads) {
+      delete mem.threads[tid];
+      if (mem.active === tid) {
+        var ids = Object.keys(mem.threads);
+        mem.active = ids.length ? ids[0] : '';
+      }
+      remaining = Object.keys(mem.threads).length > 0;
+    }
+    if (remaining && path) {
+      post('memsave|' + path + '|' + JSON.stringify(mem));
+    } else {
+      post('sessiondel|' + hash); // còn 0 hội thoại hoặc thiếu path → xóa luôn cả file
+    }
+    // cập nhật bảng ngay
+    s.entries = (s.entries || []).filter(function (e) { return e.tid !== tid; });
+    if (!s.entries.length) delete histSessions[hash];
+    renderHistoryPanel();
+    // đang xem đúng hội thoại này thì thoát chế độ xem
+    if (viewMode && viewSource && viewSource.hash === hash && viewSource.title === (entry.title || 'Hội thoại')) {
+      exitHistoryView();
+    }
+    // đồng bộ với hội thoại đang mở trên màn hình nếu cùng file
+    if (path && path === currentFilePath) reloadCurrentMemory();
+    addStatus('🗑 Đã xóa hội thoại này.');
+  }
+
+  // xóa toàn bộ hội thoại đã lưu
+  function deleteAllSessions() {
+    if (!confirm('Xóa TẤT CẢ hội thoại đã lưu?\nHành động này không thể hoàn tác.')) return;
+    if (viewMode) exitHistoryView();
+    if (hasBridge) post('sessiondelall');
+    histSessions = {};
+    histLoaded = true;
+    renderHistoryPanel();
+    reloadCurrentMemory(); // file của file đang mở cũng đã bị xóa → nạp lại state trống
+    addStatus('🗑 Đã xóa tất cả hội thoại đã lưu.');
+  }
+
+  // ---------- lấy văn bản đang chọn trong editor ----------
+
+  function requestSelection() {
+    return new Promise(function (resolve) {
+      if (!hasBridge) { resolve(''); return; }
+      var done = false;
+      var timer = setTimeout(function () {
+        if (!done) { done = true; window._selResolver = null; resolve(''); }
+      }, 1000);
+      window._selResolver = function (sel) {
+        if (done) return;
+        done = true; clearTimeout(timer);
+        resolve(sel);
+      };
+      post('getselection');
+    });
+  }
+
+  // ---------- cấu hình (lưu qua DLL, không dùng localStorage) ----------
+
+  function saveConfig() {
+    if (hasBridge) post('cfgsave|' + JSON.stringify(cfg));
+  }
+  function loadConfigFromHost() {
+    if (!hasBridge) return;
+    window._cfgResolver = function (jsonStr) {
+      var saved = {};
+      try { saved = JSON.parse(jsonStr || '{}'); } catch (e) { saved = {}; }
+      Object.keys(DEFAULTS).forEach(function (k) {
+        cfg[k] = (k in saved && saved[k] !== undefined && saved[k] !== null) ? saved[k] : DEFAULTS[k];
+      });
+      if (cfg.stream === undefined) cfg.stream = true;
+      fillSettings();
+      checkConnection(); // kiểm tra lại theo cấu hình đã lưu (provider/base thật)
+    };
+    post('cfgload');
+  }
+
+  // ---------- connection / models ----------
+
+  function setStatus(state, text) {
+    var el = document.getElementById('connStatus');
+    el.textContent = text;
+    el.className = 'conn ' + state;
+  }
+
+  function fetchModels() {
+    var endpoint = cfg.base.replace(/\/+$/, '') + '/models';
+    var headers = { 'Content-Type': 'application/json' };
+    if (cfg.provider === 'claude') {
+      headers['x-api-key'] = cfg.apiKey || '';
+      headers['anthropic-version'] = '2023-06-01';
+    } else if (cfg.apiKey) {
+      headers['Authorization'] = 'Bearer ' + cfg.apiKey;
+    }
+    return httpRequest('GET', endpoint, headers, '').then(function (res) {
+      var data = JSON.parse(res.text);
+      var models = (data.data || [])
+        .map(function (m) { return m.id; })
+        .filter(function (id) { return !id.startsWith('.'); });
+      populateModelList(models);
+      return models;
+    });
+  }
+
+  function populateModelList(models) {
+    var dl = document.getElementById('modelList');
+    dl.innerHTML = '';
+    models.forEach(function (id) {
+      var opt = document.createElement('option');
+      opt.value = id;
+      dl.appendChild(opt);
+    });
+  }
+
+  function stopConnectionRetry() {
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+  }
+
+  // tự động thử lại cho tới khi kết nối được (giống bản extension tham khảo)
+  function scheduleConnectionRetry() {
+    if (connOk || retryTimer) return;
+    retryTimer = setTimeout(function () {
+      retryTimer = null;
+      checkConnection();
+    }, 5000);
+  }
+
+  function checkConnection() {
+    stopConnectionRetry();
+    setStatus('loading', 'Đang kiểm tra kết nối...');
+    return fetchModels().then(function (models) {
+      connOk = true;
+      var name = PROVIDERS[cfg.provider] ? PROVIDERS[cfg.provider].label : cfg.provider;
+      setStatus('ok', '● ' + name + ' · ' + models.length + ' model');
+      return models;
+    }).catch(function (err) {
+      connOk = false;
+      console.error('[Local-AgentChat] Không kết nối được server:', err);
+      setStatus('err', '✖ Không kết nối được — bấm ⚙️ kiểm tra Base URL');
+      document.getElementById('connStatus').title =
+        'Thử gọi ' + cfg.base + '/models — ' + (err && err.message ? err.message : err);
+      scheduleConnectionRetry();
+      return [];
+    });
+  }
+
+  // ---------- LLM calls (toàn bộ logic provider ở đây, không cần build lại DLL) ----------
+
+  // Phân loại file: đuôi tài liệu/văn bản thì LLM phải xử lý như tài liệu, không tách "code + comment"
+  function isDocumentFile(path) {
+    var name = (path || '').toLowerCase();
+    var m = name.match(/\.([a-z0-9]+)$/);
+    if (!m) return false;
+    var ext = m[1];
+    var docs = ['md','markdown','txt','rst','adoc','asciidoc','text','log','ini','cfg','conf','yaml','yml','toml','json','csv','xml','html','htm','svg','pdf'];
+    return docs.indexOf(ext) !== -1;
+  }
+
+  function buildSystemPrompt(selection, ctx) {
+    var s = 'Bạn là trợ lý lập trình hoạt động bên trong Notepad++. Trả lời ngắn gọn, chính xác bằng tiếng Việt (trừ khi người dùng yêu cầu ngôn ngữ khác). ';
+    s += 'Nếu nội dung đính kèm là tài liệu Markdown/văn bản (README, .md, .txt...), hãy xử lý như tài liệu nguyên vẹn — KHÔNG tự tách nội dung thành "code" và "comment". Khi trả lời, trình bày nội dung tài liệu trực tiếp dưới dạng văn bản thông thường, KHÔNG bọc toàn bộ tài liệu trong khối mã ```markdown. Chỉ dùng khối mã ``` cho mã nguồn hoặc câu lệnh thực sự (Python, JavaScript, shell...).';
+    s += ' Khi được hỏi về cấu trúc thư mục/dự án, hãy dựa vào CÂY THƯ MỤC được cung cấp bên dưới (nếu có) và đừng bịa thêm file/folder không có trong cây.';
+    if (currentTree && currentTreeRoot === currentFilePath) {
+      s += '\n\n' + currentTree;
+    }
+    if (ctx) {
+      var doc = isDocumentFile(ctx.path);
+      var pathLabel = ctx.path || ctx.label;
+      if (doc) {
+        s += '\n\nFile hiện tại là TÀI LIỆU/VĂN BẢN (' + pathLabel + ', ' + ctx.label + '). Toàn bộ nội dung dưới đây là văn bản tài liệu, KHÔNG phải mã nguồn, không tách thành code và comment:\n<<<FILE>>>\n' + ctx.text + '\n<<<END FILE>>>';
+      } else {
+        s += '\n\nFile hiện tại là MÃ NGUỒN (' + pathLabel + ', ' + ctx.label + '):\n```\n' + ctx.text + '\n```';
+      }
+      if (ctx.truncated) s += '\n(Đã cắt ngắn vì vượt quá giới hạn ngữ cảnh.)';
+    }
+    if (selection) {
+      s += '\n\nĐoạn văn bản đang được chọn trong editor (dùng làm ngữ cảnh):\n```\n' + selection + '\n```';
+    }
+    return s;
+  }
+
+  // parse SSE stream: mỗi dòng "data:" là một chunk JSON
+  function makeSSEFeeder(onToken, pick) {
+    var buffer = '';
+    var full = '';
+    return {
+      feed: function (text) {
+        buffer += text;
+        var lines = buffer.split('\n');
+        buffer = lines.pop(); // dòng cuối có thể chưa đầy đủ
+        lines.forEach(function (line) {
+          var trimmed = line.trim();
+          if (trimmed.indexOf('data:') !== 0) return;
+          var payload = trimmed.slice(5).trim();
+          if (payload === '[DONE]') return;
+          try {
+            var json = JSON.parse(payload);
+            var token = pick(json);
+            if (token) { full += token; onToken(token); }
+          } catch (e) { /* bỏ qua chunk không parse được */ }
+        });
+      },
+      getFull: function () { return full; }
+    };
+  }
+
+  // OpenAI-compatible Chat Completions (LM Studio, OpenAI, Custom...) — hỗ trợ stream
+  function callOpenAICompat(system, msgs, onToken) {
+    var endpoint = cfg.base.replace(/\/+$/, '') + '/chat/completions';
+    var headers = { 'Content-Type': 'application/json' };
+    if (cfg.apiKey) { headers['Authorization'] = 'Bearer ' + cfg.apiKey; }
+    var body = {
+      model: cfg.model,
+      messages: [{ role: 'system', content: system }].concat(msgs),
+      temperature: cfg.temperature,
+      max_tokens: cfg.maxTokens,
+      stream: !!cfg.stream
+    };
+    var feed = null;
+    if (cfg.stream) {
+      feed = makeSSEFeeder(onToken, function (json) {
+        return (json.choices && json.choices[0] && json.choices[0].delta && json.choices[0].delta.content) || '';
+      });
+    }
+    return httpRequest('POST', endpoint, headers, JSON.stringify(body), function (delta) {
+      if (feed) feed.feed(delta);
+    }).then(function (res) {
+      if (!cfg.stream) {
+        var json = JSON.parse(res.text);
+        var content = (json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content) || '';
+        if (!content) throw new Error('Server trả về phản hồi rỗng.');
+        onToken(content);
+        return content;
+      }
+      return feed.getFull();
+    });
+  }
+
+  // Anthropic Messages API (không stream — giữ đơn giản)
+  function callClaude(system, msgs, onToken) {
+    var endpoint = cfg.base.replace(/\/+$/, '') + '/messages';
+    var headers = {
+      'Content-Type': 'application/json',
+      'x-api-key': cfg.apiKey || '',
+      'anthropic-version': '2023-06-01'
+    };
+    var body = {
+      model: cfg.model,
+      max_tokens: cfg.maxTokens,
+      system: system,
+      messages: msgs.filter(function (m) { return m.role !== 'system'; })
+    };
+    return httpRequest('POST', endpoint, headers, JSON.stringify(body)).then(function (res) {
+      var json = JSON.parse(res.text);
+      var content = (json.content && json.content[0] && json.content[0].text) || '';
+      if (!content) throw new Error('Server trả về phản hồi rỗng.');
+      onToken(content);
+      return content;
+    });
+  }
+
+  // Port từ MarkdownStripper.cs (LMLocal) — làm phẳng markdown trong lịch sử để giảm token
+  function stripMarkdown(text) {
+    if (!text) return text;
+    var codeBlocks = [];
+    text = text.replace(/```([\s\S]*?)```/g, function (m, code) {
+      codeBlocks.push(code);
+      return '%%%CODE_' + (codeBlocks.length - 1) + '%%%';
+    });
+    text = text.replace(/^#{1,6}\s+/gm, '');
+    text = text.replace(/(?<!\w)\*\*(.+?)\*\*(?!\w)/g, '$1');
+    text = text.replace(/(?<!\w)\*(.+?)\*(?!\w)/g, '$1');
+    text = text.replace(/~~(.+?)~~/g, '$1');
+    text = text.replace(/(?<!\w)`(.+?)`(?!\w)/g, '$1');
+    text = text.replace(/!\[(.+?)\]\(.+?\)/g, '$1');
+    text = text.replace(/\[(.+?)\]\(.+?\)/g, '$1');
+    text = text.replace(/^\s*[-*+]\s+/gm, '');
+    text = text.replace(/^\s*\d+\.\s+/gm, '');
+    text = text.replace(/^\s*>\s+/gm, '');
+    text = text.replace(/^[-_*]{3,}\s*$/gm, '');
+    text = text.replace(/\n{3,}/g, '\n\n');
+    codeBlocks.forEach(function (code, i) {
+      text = text.split('%%%CODE_' + i + '%%%').join(code);
+    });
+    return text.trim();
+  }
+
+  function callLLM(selection, ctx, onToken) {
+    if (!cfg.base) { return Promise.reject(new Error('Chưa cấu hình Base URL. Bấm ⚙️ để mở Cài đặt.')); }
+    if (!cfg.model) { return Promise.reject(new Error('Chưa cấu hình tên model. Bấm ⚙️ để mở Cài đặt.')); }
+    var system = buildSystemPrompt(selection, ctx);
+    var msgs = history.slice(); // hội thoại của file hiện tại
+    if (cfg.stripHistory) {
+      msgs = msgs.map(function (m) {
+        return { role: m.role, content: typeof m.content === 'string' ? stripMarkdown(m.content) : m.content };
+      });
+    }
+    if (cfg.provider === 'claude') {
+      return callClaude(system, msgs, onToken);
+    }
+    return callOpenAICompat(system, msgs, onToken);
+  }
+
+  // ---------- send flow (streaming + stop) ----------
+
+  function send() {
+    var text = input.value.trim();
+    if (!text || sending) return;
+    if (viewMode) exitHistoryView(); // đang xem lịch sử thì quay về chat hiện tại trước
+    addMessage(text, 'user');
+    input.value = '';
+    history.push({ role: 'user', content: text });
+    // câu hỏi đầu tiên sẽ đặt tên cho hội thoại
+    if (threads[activeThreadId] && threads[activeThreadId].title === 'Hội thoại mới') {
+      threads[activeThreadId].title = text.length > 24 ? text.slice(0, 24) + '…' : text;
+      renderThreadSelect();
+    }
+    saveCurrentMemory();
+
+    sending = true;
+    sendBtn.textContent = '⏹';
+    sendBtn.title = 'Dừng';
+    var stopFlag = { stopped: false };
+    currentAbort = stopFlag;
+
+    var statusEl = addStatus('Đang gọi ' + (PROVIDERS[cfg.provider] ? PROVIDERS[cfg.provider].label : cfg.provider) + '...');
+    var m = makeMsgBox();
+    var streamText = '';
+    var debTimer = null;
+    function scheduleRender() {
+      if (debTimer) return;
+      debTimer = setTimeout(function () { debTimer = null; renderSegments(m, streamText); }, 80);
+    }
+    function finalRender(text) {
+      if (debTimer) { clearTimeout(debTimer); debTimer = null; }
+      renderSegments(m, text);
+    }
+
+    requestSelection().then(function (selection) {
+      statusEl.remove();
+      var ctx = getFileContext(); // nội dung file / đoạn dòng đã chọn
+      return callLLM(selection, ctx, function (token) {
+        if (!stopFlag.stopped) {
+          streamText += token;
+          scheduleRender();
+        }
+      });
+    }).then(function (full) {
+      var finalText = stopFlag.stopped ? streamText : full;
+      history.push({ role: 'assistant', content: finalText });
+      saveCurrentMemory();
+      finalRender(finalText);
+    }).catch(function (err) {
+      var partial = streamText;
+      if (partial.trim()) {
+        history.push({ role: 'assistant', content: partial });
+        saveCurrentMemory();
+        finalRender(partial);
+      } else {
+        m.remove();
+        addStatus('Lỗi: ' + (err && err.message ? err.message : err), true);
+      }
+    }).then(function () {
+      sending = false;
+      currentAbort = null;
+      sendBtn.textContent = 'Gửi';
+      sendBtn.title = 'Gửi (Enter)';
+    });
+  }
+
+  function stopStreaming() {
+    if (sending && currentAbort) { currentAbort.stopped = true; }
+  }
+
+  // ---------- settings UI ----------
+
+  function fillSettings() {
+    document.getElementById('provider').value = cfg.provider;
+    document.getElementById('base').value = cfg.base;
+    document.getElementById('model').value = cfg.model;
+    document.getElementById('apiKey').value = cfg.apiKey;
+    document.getElementById('temperature').value = cfg.temperature;
+    document.getElementById('maxTokens').value = cfg.maxTokens;
+    document.getElementById('stream').checked = !!cfg.stream;
+    document.getElementById('stripHist').checked = !!cfg.stripHistory;
+    document.getElementById('autoFile').checked = !!cfg.autoFile;
+    document.getElementById('lineFrom').value = cfg.lineFrom || '';
+    document.getElementById('lineTo').value = cfg.lineTo || '';
+    updateKeyHint();
+    updateCtxInfo();
+  }
+
+  function updateKeyHint() {
+    var p = PROVIDERS[document.getElementById('provider').value];
+    var hint = document.getElementById('keyHint');
+    hint.textContent = (p && !p.key) ? '(server local thường không cần)' : '(bắt buộc)';
+  }
+
+  function onProviderChange() {
+    var p = PROVIDERS[document.getElementById('provider').value];
+    if (p) { document.getElementById('base').value = p.base; }
+    updateKeyHint();
+    checkConnection(); // tự load model của provider mới
+  }
+
+  function saveSettings() {
+    cfg.provider = document.getElementById('provider').value;
+    cfg.base = document.getElementById('base').value.trim();
+    cfg.apiKey = document.getElementById('apiKey').value.trim();
+    cfg.model = document.getElementById('model').value.trim();
+    cfg.temperature = parseFloat(document.getElementById('temperature').value) || 0.7;
+    cfg.maxTokens = parseInt(document.getElementById('maxTokens').value, 10) || 2048;
+    cfg.stream = document.getElementById('stream').checked;
+    cfg.stripHistory = document.getElementById('stripHist').checked;
+    saveConfig();
+    var st = document.getElementById('cfgStatus');
+    st.textContent = '✅ Đã lưu cài đặt.';
+    setTimeout(function () { st.textContent = ''; }, 2000);
+    checkConnection();
+  }
+
+  function clearHistory() {
+    if (viewMode) exitHistoryView(); // đang xem lịch sử thì quay về chat hiện tại
+    history.length = 0;
+    if (threads[activeThreadId]) {
+      threads[activeThreadId].messages = history;
+      threads[activeThreadId].title = 'Hội thoại mới';
+    }
+    renderThreadSelect();
+    renderHistory();
+    saveCurrentMemory();
+    addStatus('🗑 Đã xóa hội thoại này.');
+  }
+
+  function onRangeChange() {
+    cfg.lineFrom = parseInt(document.getElementById('lineFrom').value, 10) || 0;
+    cfg.lineTo = parseInt(document.getElementById('lineTo').value, 10) || 0;
+    saveConfig();
+    updateCtxInfo();
+  }
+
+  function onAutoFileChange() {
+    cfg.autoFile = document.getElementById('autoFile').checked;
+    saveConfig();
+    updateCtxInfo();
+  }
+
+  // ---------- tin nhắn từ DLL ----------
+
+  function onHostMessage(data) {
+    if (data.indexOf('selection|') === 0) {
+      if (window._selResolver) {
+        var r = window._selResolver;
+        window._selResolver = null;
+        r(data.slice(10));
+      }
+    } else if (data.indexOf('file|') === 0) {
+      onFileChanged(data.slice(5));
+    } else if (data.indexOf('cfgdata|') === 0) {
+      if (window._cfgResolver) {
+        var c = window._cfgResolver;
+        window._cfgResolver = null;
+        c(data.slice(8));
+      }
+    } else if (data.indexOf('memdata|') === 0) {
+      if (window._memResolver) {
+        var mr = window._memResolver;
+        window._memResolver = null;
+        mr(data.slice(8));
+      }
+    } else if (data.indexOf('content|') === 0) {
+      currentContent = data.slice(8);
+      currentContentTruncated = currentContent.length > MAX_LOAD;
+      if (currentContentTruncated) currentContent = currentContent.slice(0, MAX_LOAD);
+      updateCtxInfo();
+    } else if (data.indexOf('httpchunk|') === 0) {
+      // httpchunk|<id>|<base64> (base64 không bao giờ chứa '|')
+      var parts = data.split('|');
+      var id = parseInt(parts[1], 10);
+      var p = httpPending[id];
+      if (!p) return;
+      var delta = b64ToUtf8Stream(parts.slice(2).join('|'), p.decoder);
+      p.text += delta;
+      if (p.onChunk) p.onChunk(delta);
+    } else if (data.indexOf('httpdone|') === 0) {
+      // httpdone|<id>|<status>  (status 0 = lỗi kết nối / không có phản hồi)
+      var parts2 = data.split('|');
+      var id2 = parseInt(parts2[1], 10);
+      var status = parseInt(parts2[2], 10);
+      var p2 = httpPending[id2];
+      if (!p2) return;
+      delete httpPending[id2];
+      p2.text += p2.decoder.decode(); // flush phần cuối của stream
+      if (status === 0) {
+        p2.reject(new Error('Không kết nối được máy chủ (kiểm tra Base URL và server).'));
+      } else if (status >= 400) {
+        p2.reject(new Error('HTTP ' + status + ' — ' + p2.text.slice(0, 300)));
+      } else {
+        p2.resolve({ status: status, text: p2.text });
+      }
+    } else if (data.indexOf('sessions|') === 0) {
+      // sessions|<hash1>|<hash2>|... — danh sách hội thoại đã lưu
+      histLoaded = true;
+      var hashes = data.slice(9).split('|').filter(Boolean);
+      histSessions = {};
+      hashes.forEach(function (h) { if (hasBridge) post('sessionload|' + h); });
+      renderHistoryPanel();
+    } else if (data.indexOf('sessiondata|') === 0) {
+      // sessiondata|<hash>|<json>
+      var srest = data.slice(12);
+      var sp2 = srest.indexOf('|');
+      if (sp2 > 0) {
+        var hash = srest.slice(0, sp2);
+        var mem = parseMemory(srest.slice(sp2 + 1));
+        var entries = [];
+        Object.keys(mem.threads || {}).forEach(function (tid) {
+          var t = mem.threads[tid];
+          entries.push({ tid: tid, title: t.title || 'Hội thoại', messages: t.messages || [] });
+        });
+        histSessions[hash] = { path: mem.path || '', mem: mem, entries: entries };
+        renderHistoryPanel();
+      }
+    } else if (data === 'saveall') {
+      // NPP sắp thoát — lưu state hiện tại
+      saveCurrentMemory();
+    } else if (data.indexOf('status|') === 0) {
+      addStatus(data.slice(7));
+    } else if (data.indexOf('tree|') === 0) {
+      // tree|<path>|<text> — cây thư mục thật do DLL quét
+      var tp = data.indexOf('|', 5);
+      if (tp > 5) {
+        currentTreeRoot = data.slice(5, tp);
+        currentTree = data.slice(tp + 1);
+      }
+    }
+  }
+
+  // ---------- init ----------
+
+  document.getElementById('toggleSettings').addEventListener('click', function () {
+    settingsEl.classList.toggle('open');
+  });
+  document.getElementById('provider').addEventListener('change', onProviderChange);
+  document.getElementById('loadModels').addEventListener('click', function () {
+    var btn = document.getElementById('loadModels');
+    btn.disabled = true;
+    btn.textContent = 'Đang tải...';
+    checkConnection().then(function () {
+      btn.disabled = false;
+      btn.textContent = '🔄 Load models';
+    });
+  });
+  document.getElementById('saveCfg').addEventListener('click', saveSettings);
+  document.getElementById('clearHist').addEventListener('click', clearHistory);
+  document.getElementById('newThread').addEventListener('click', newThread);
+  document.getElementById('histBtn').addEventListener('click', toggleHistory);
+  document.getElementById('viewBack').addEventListener('click', exitHistoryView);
+  document.getElementById('threadSel').addEventListener('change', onThreadChange);
+  document.getElementById('autoFile').addEventListener('change', onAutoFileChange);
+  document.getElementById('lineFrom').addEventListener('change', onRangeChange);
+  document.getElementById('lineTo').addEventListener('change', onRangeChange);
+  sendBtn.addEventListener('click', function () {
+    if (sending) { stopStreaming(); } else { send(); }
+  });
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+
+  Object.keys(DEFAULTS).forEach(function (k) { cfg[k] = DEFAULTS[k]; });
+  fillSettings();
+  loadConfigFromHost(); // cfgdata| sẽ gọi lại fillSettings khi có dữ liệu
+  updateFileLabel();
+  renderThreadSelect();
+
+  if (hasBridge) {
+    window.chrome.webview.addEventListener('message', function (e) {
+      if (typeof e.data === 'string') onHostMessage(e.data);
+    });
+    post('getfile'); // -> file| -> onFileChanged -> memload (hội thoại của file đang mở)
+    // phòng khi NPP tắt đột ngột: tự lưu định kỳ nếu có tin nhắn
+    setInterval(function () { if (history.length) saveCurrentMemory(); }, 30000);
+  } else {
+    addStatus('Không kết nối được bridge WebView2 (đang mở file trực tiếp?).', true);
+  }
+
+  checkConnection(); // tự kiểm tra + load model có sẵn
+})();
+</script>
+</body>
+</html>
